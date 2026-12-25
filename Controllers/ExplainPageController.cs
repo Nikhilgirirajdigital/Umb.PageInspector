@@ -7,6 +7,8 @@ using Umb.PageInspector.Models;
 using Umb.PageInspector.Services;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Web.Common.Authorization;
 
 namespace Umb.PageInspector.Controllers;
@@ -23,14 +25,17 @@ public class ExplainPageController : ManagementApiControllerBase
 {
 	private readonly IPageInspectorService _inspectorService;
 
+	private readonly IAuthorizationService _authorizationService;
+
 	private readonly ILogger<ExplainPageController> _logger;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="T:Umb.PageInspector.Controllers.ExplainPageController" /> class.
 	/// </summary>
-	public ExplainPageController(IPageInspectorService inspectorService, ILogger<ExplainPageController> logger)
+	public ExplainPageController(IPageInspectorService inspectorService, IAuthorizationService authorizationService, ILogger<ExplainPageController> logger)
 	{
 		_inspectorService = inspectorService;
+		_authorizationService = authorizationService;
 		_logger = logger;
 	}
 
@@ -40,7 +45,7 @@ public class ExplainPageController : ManagementApiControllerBase
 	/// <param name="request">The request containing the content key to analyze.</param>
 	/// <returns>The page inspection result.</returns>
 	[HttpPost("analyze")]
-	public IActionResult Analyze([FromBody] AnalyzeRequest request)
+	public async Task<IActionResult> Analyze([FromBody] AnalyzeRequest request)
 	{
 		if (request.ContentKey == Guid.Empty)
 		{
@@ -48,6 +53,15 @@ public class ExplainPageController : ManagementApiControllerBase
 			{
 				message = "A valid content key is required."
 			});
+		}
+		// Section access alone is not enough: also honour the user's start nodes and browse permission.
+		AuthorizationResult authorization = await _authorizationService.AuthorizeAsync(
+			User,
+			ContentPermissionResource.WithKeys(ActionBrowse.ActionLetter, new[] { request.ContentKey }),
+			AuthorizationPolicies.ContentPermissionByResource);
+		if (!authorization.Succeeded)
+		{
+			return Forbid();
 		}
 		try
 		{

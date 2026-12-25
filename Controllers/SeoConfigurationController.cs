@@ -71,6 +71,29 @@ public class SeoConfigurationController : ManagementApiControllerBase
 		}
 		try
 		{
+			// Only store a composition that exists, its own properties and known roles.
+			CompositionMetadataDto? composition = null;
+			if (!string.IsNullOrWhiteSpace(config.CompositionAlias))
+			{
+				composition = _seoConfigService.GetCompositions().FirstOrDefault(c => string.Equals(c.Alias, config.CompositionAlias, StringComparison.OrdinalIgnoreCase));
+				if (composition == null)
+				{
+					return BadRequest(new
+					{
+						message = "The selected composition does not exist."
+					});
+				}
+			}
+			HashSet<string> roles = _seoConfigService.GetRoleDefinitions().Select(r => r.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> properties = (composition?.Properties ?? new List<PropertyMetadataDto>()).Select(p => p.Alias).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			config = new SeoCompositionConfig
+			{
+				CompositionAlias = composition?.Alias ?? string.Empty,
+				CompositionName = composition?.Name,
+				Mappings = (config.Mappings ?? new Dictionary<string, string>())
+					.Where(m => roles.Contains(m.Key) && m.Value != null && properties.Contains(m.Value))
+					.ToDictionary(m => m.Key, m => m.Value, StringComparer.OrdinalIgnoreCase)
+			};
 			_seoConfigService.SaveConfiguration(config);
 			return Ok(new
 			{

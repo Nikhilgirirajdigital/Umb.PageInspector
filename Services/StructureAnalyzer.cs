@@ -525,6 +525,10 @@ public class StructureAnalyzer : IStructureAnalyzer
 	private static string? ResolveLocationName(double lat, double lng)
 	{
 		string key = $"{lat:F4},{lng:F4}";
+		if (GeoCodeCache.Count >= 1000)
+		{
+			GeoCodeCache.Clear();
+		}
 		if (GeoCodeCache.TryGetValue(key, out string value))
 		{
 			return value;
@@ -698,7 +702,7 @@ public class StructureAnalyzer : IStructureAnalyzer
 		}
 	}
 
-	private static string FormatMapValueSummary(string json)
+	private string FormatMapValueSummary(string json)
 	{
 		if (string.IsNullOrWhiteSpace(json))
 		{
@@ -717,7 +721,7 @@ public class StructureAnalyzer : IStructureAnalyzer
 					double value2 = num2.Value;
 					string text4 = value.ToString("F4", CultureInfo.InvariantCulture);
 					string text5 = value2.ToString("F4", CultureInfo.InvariantCulture);
-					string value3 = text3 ?? ResolveLocationName(value, value2);
+					string value3 = text3 ?? (_options.EnableLocationLookup ? ResolveLocationName(value, value2) : null);
 					if (!string.IsNullOrEmpty(value3))
 					{
 						return $"{value3}\n({text4}, {text5})";
@@ -741,7 +745,7 @@ public class StructureAnalyzer : IStructureAnalyzer
 		return FormatTextSummary(text);
 	}
 
-	private static string FormatTextSummary(string text)
+	private string FormatTextSummary(string text)
 	{
 		if (string.IsNullOrWhiteSpace(text))
 		{

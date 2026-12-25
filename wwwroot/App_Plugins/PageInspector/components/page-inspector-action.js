@@ -1,49 +1,50 @@
-// ═══════════════════════════════════════════════════════════════════════════════
-// Umb.PageInspector — Document Workspace Action Element
-// ═══════════════════════════════════════════════════════════════════════════════
+// Page Inspector button in the document workspace footer, registered through Umbraco's own
+// "workspaceAction" extension point. It only opens the read-only panel.
+import { UmbControllerBase } from '@umbraco-cms/backoffice/class-api';
+import { UmbElementMixin } from '@umbraco-cms/backoffice/element-api';
+import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from '@umbraco-cms/backoffice/document';
 
-class PageInspectorWorkspaceAction extends HTMLElement {
+export class PageInspectorWorkspaceActionApi extends UmbControllerBase {
+  async execute() {
+    const workspace = await this.getContext(UMB_DOCUMENT_WORKSPACE_CONTEXT);
+    const key = workspace?.getUnique();
+    if (key) window.PageInspectorOpenModal?.(key);
+  }
+}
+
+export class PageInspectorWorkspaceActionElement extends UmbElementMixin(HTMLElement) {
+  // Property fields only exist on the Content view, so the button is hidden on Info and other views.
+  #updateVisibility = () => {
+    this.style.display = /\/view\/(?!content)/i.test(window.location.pathname) ? 'none' : '';
+  };
+
   connectedCallback() {
-    this._render();
+    super.connectedCallback();
+    if (!this.firstChild) this.#render();
+    this.#updateVisibility();
+    window.addEventListener('changestate', this.#updateVisibility);
   }
 
-  _resolveContentKey() {
-    const fullUrl = window.location.pathname + window.location.hash;
-    const match = fullUrl.match(/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
-    if (match) return match[1];
-
-    if (typeof window.PageInspectorFindKey === 'function') {
-      return window.PageInspectorFindKey();
-    }
-    return null;
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('changestate', this.#updateVisibility);
   }
 
-  _render() {
+  #render() {
     this.innerHTML = `
-      <uui-button id="umb-page-inspector-workspace-action-btn" look="secondary" compact label="Page Inspector" style="margin-right: 8px; font-weight: 600; vertical-align: middle; display: inline-flex;">
+      <uui-button look="secondary" compact label="Page Inspector" style="font-weight: 600;">
         <span style="display: inline-flex; align-items: center; gap: 5px; color: #4338ca; font-weight: 600; font-size: 13px;">
           <span style="font-size: 15px;">✨</span>
           <span>Page Inspector</span>
         </span>
       </uui-button>
     `;
-
-    const btn = this.querySelector('uui-button');
-    if (btn) {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const key = this._resolveContentKey();
-        if (key && window.PageInspectorOpenModal) {
-          window.PageInspectorOpenModal(key);
-        }
-      });
-    }
+    this.firstElementChild.addEventListener('click', () => this.api?.execute());
   }
 }
 
 if (!customElements.get('page-inspector-action')) {
-  customElements.define('page-inspector-action', PageInspectorWorkspaceAction);
+  customElements.define('page-inspector-action', PageInspectorWorkspaceActionElement);
 }
 
-export default PageInspectorWorkspaceAction;
+export { PageInspectorWorkspaceActionApi as api, PageInspectorWorkspaceActionElement as element };

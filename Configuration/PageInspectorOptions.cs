@@ -23,6 +23,12 @@ public class PageInspectorOptions
 	/// <summary>Gets or sets whether external link validation is enabled. Default is false.</summary>
 	public bool ValidateExternalLinks { get; set; }
 
+	/// <summary>
+	/// Gets or sets whether map coordinates without a place name are sent to OpenStreetMap Nominatim
+	/// to look the name up. Off by default, so no content leaves the site unless this is enabled.
+	/// </summary>
+	public bool EnableLocationLookup { get; set; }
+
 	/// <summary>Gets or sets the maximum recursion depth for structure analysis. Default is 20.</summary>
 	public int MaxStructureDepth { get; set; } = 20;
 }

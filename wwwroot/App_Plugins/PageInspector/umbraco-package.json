@@ -11,6 +11,19 @@
       "js": "/App_Plugins/PageInspector/entrypoint.js?v=17.0.0"
     },
     {
+      "type": "workspaceAction",
+      "alias": "PageInspector.WorkspaceAction.Document",
+      "name": "Page Inspector Document Workspace Action",
+      "js": "/App_Plugins/PageInspector/components/page-inspector-action.js?v=17.0.0",
+      "weight": 100,
+      "conditions": [
+        {
+          "alias": "Umb.Condition.WorkspaceAlias",
+          "match": "Umb.Workspace.Document"
+        }
+      ]
+    },
+    {
       "type": "workspace",
       "alias": "PageInspector.ConfigurationWorkspace",
       "name": "Page Inspector Workspace",

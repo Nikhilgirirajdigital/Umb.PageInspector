@@ -4,7 +4,15 @@
 
 import { apiFetch, initApi } from './components/api.js?v=17.0.0';
 
-export const onInit = (host) => initApi(host);
+export const onInit = (host) => {
+  initApi(host);
+  window.addEventListener('changestate', handleNavigation);
+};
+
+export const onUnload = () => {
+  window.removeEventListener('changestate', handleNavigation);
+  window.PageInspectorCloseModal();
+};
 
 function deepFindElements(predicate, root = document.body) {
   const elements = [];
@@ -30,6 +38,7 @@ if (!customElements.get('page-inspector-panel-v17')) {
     constructor() {
       super();
       this.attachShadow({ mode: 'open' });
+      this.shadowRoot.addEventListener('click', (e) => this._handleClick(e));
       this._contentKey = null;
       this._data = null;
       this._loading = false;
@@ -63,6 +72,9 @@ if (!customElements.get('page-inspector-panel-v17')) {
         });
 
         if (!res.ok) {
+          if (res.status === 403 || res.status === 404) {
+            throw new Error('This page has not been saved yet, or you do not have access to it.');
+          }
           const errData = await res.json().catch(() => null);
           throw new Error(errData?.message || `HTTP ${res.status}`);
         }
@@ -493,39 +505,18 @@ if (!customElements.get('page-inspector-panel-v17')) {
           ${this._renderContent()}
         </div>
       `;
+    }
 
-      // Event delegation on ShadowRoot for all interactive items
-      sr.onclick = (e) => {
-        const path = e.composedPath ? e.composedPath() : [e.target];
-        const target = path.find(el => el.classList && (el.classList.contains('interactive-row') || el.classList.contains('item-card')));
-        if (target) {
-          e.preventDefault();
-          e.stopPropagation();
-          const alias = target.getAttribute('data-alias') || '';
-          const tab = target.getAttribute('data-tab') || '';
-          const fallback = target.getAttribute('data-fallback') || target.querySelector('.item-title')?.textContent || target.querySelector('.prop-name')?.textContent || '';
-          console.log('[PageInspector] Clicked item:', { alias, tab, fallback });
-          if (window.PageInspectorJumpToField) {
-            window.PageInspectorJumpToField(alias, tab, fallback);
-          }
-        }
-      };
-
-      // Also attach direct click handlers on all interactive items
-      sr.querySelectorAll('.interactive-row, .item-card').forEach(item => {
-        item.style.cursor = 'pointer';
-        item.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const alias = item.getAttribute('data-alias') || '';
-          const tab = item.getAttribute('data-tab') || '';
-          const fallback = item.getAttribute('data-fallback') || item.querySelector('.item-title')?.textContent || item.querySelector('.prop-name')?.textContent || '';
-          console.log('[PageInspector] Direct item click:', { alias, tab, fallback });
-          if (window.PageInspectorJumpToField) {
-            window.PageInspectorJumpToField(alias, tab, fallback);
-          }
-        });
-      });
+    // One listener for every clickable row. Values are read from data attributes, never run as code.
+    _handleClick(e) {
+      const target = e.target.closest?.('.interactive-row, .item-card');
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const alias = target.getAttribute('data-alias') || '';
+      const tab = target.getAttribute('data-tab') || '';
+      const fallback = target.getAttribute('data-fallback') || target.querySelector('.item-title, .prop-name')?.textContent || '';
+      window.PageInspectorJumpToField(alias, tab, fallback);
     }
 
     _renderContent() {
@@ -618,7 +609,7 @@ if (!customElements.get('page-inspector-panel-v17')) {
         const resolvedTab = (prop.tabName || group?.tabName || tabName || '').trim();
 
         return `
-          <div class="interactive-row" data-alias="${this._escapeHtml(prop.propertyAlias || '')}" data-tab="${this._escapeHtml(resolvedTab)}" data-fallback="${this._escapeHtml(prop.name || '')}" onclick="event.preventDefault(); event.stopPropagation(); window.PageInspectorJumpToField('${this._escapeHtml(prop.propertyAlias || '')}', '${this._escapeHtml(resolvedTab)}', '${this._escapeHtml(prop.name || '')}')" style="cursor: pointer;" title="Click to jump to ${this._escapeHtml(prop.name)} in the editor">
+          <div class="interactive-row" data-alias="${this._escapeHtml(prop.propertyAlias || '')}" data-tab="${this._escapeHtml(resolvedTab)}" data-fallback="${this._escapeHtml(prop.name || '')}" style="cursor: pointer;" title="Click to jump to ${this._escapeHtml(prop.name)} in the editor">
             <div class="prop-name-box">
               <span class="prop-name">${this._escapeHtml(prop.name)}</span>
               ${prop.isMandatory ? '<span class="prop-mandatory" title="Required field">*</span>' : ''}
@@ -752,7 +743,7 @@ if (!customElements.get('page-inspector-panel-v17')) {
                   </div>
                   <div class="card-list">
                     ${optionalEmpty.map(opt => `
-                      <div class="item-card" data-alias="${this._escapeHtml(opt.propertyAlias || '')}" data-tab="${this._escapeHtml(opt.tabName || '')}" data-fallback="${this._escapeHtml(opt.propertyName || '')}" onclick="event.preventDefault(); event.stopPropagation(); window.PageInspectorJumpToField('${this._escapeHtml(opt.propertyAlias || '')}', '${this._escapeHtml(opt.tabName || '')}', '${this._escapeHtml(opt.propertyName || '')}')" style="cursor: pointer;" title="Click to fill ${this._escapeHtml(opt.propertyName || 'field')}">
+                      <div class="item-card" data-alias="${this._escapeHtml(opt.propertyAlias || '')}" data-tab="${this._escapeHtml(opt.tabName || '')}" data-fallback="${this._escapeHtml(opt.propertyName || '')}" style="cursor: pointer;" title="Click to fill ${this._escapeHtml(opt.propertyName || 'field')}">
                         <div class="item-icon" style="color: #d97706; font-size: 14px;">○</div>
                         <div class="item-content">
                           <div class="item-title">${this._escapeHtml(opt.propertyName || opt.message)}</div>
@@ -847,7 +838,7 @@ if (!customElements.get('page-inspector-panel-v17')) {
               ${regularIssues.map(i => {
         const isPass = i.severity === 0 || i.severity === 'Success' || i.severity === '0';
         return `
-                  <div class="item-card" data-alias="${this._escapeHtml(i.propertyAlias || '')}" data-tab="${this._escapeHtml(i.tabName || 'SEO')}" data-fallback="${this._escapeHtml(i.propertyName || '')}" onclick="event.preventDefault(); event.stopPropagation(); window.PageInspectorJumpToField('${this._escapeHtml(i.propertyAlias || '')}', '${this._escapeHtml(i.tabName || 'SEO')}', '${this._escapeHtml(i.propertyName || '')}')" style="cursor: pointer;" title="Click to edit ${this._escapeHtml(i.propertyName || 'SEO field')}">
+                  <div class="item-card" data-alias="${this._escapeHtml(i.propertyAlias || '')}" data-tab="${this._escapeHtml(i.tabName || 'SEO')}" data-fallback="${this._escapeHtml(i.propertyName || '')}" style="cursor: pointer;" title="Click to edit ${this._escapeHtml(i.propertyName || 'SEO field')}">
                     <div class="item-icon" style="color: ${isPass ? '#16a34a' : '#d97706'};">${isPass ? '✓' : '⚠️'}</div>
                     <div class="item-content">
                       <div class="item-title">${this._escapeHtml(i.propertyName || i.message)}</div>
@@ -983,8 +974,8 @@ if (!customElements.get('page-inspector-panel-v17')) {
     }
 
     _escapeHtml(str) {
-      if (!str) return '';
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
   });
 }
@@ -1093,17 +1084,13 @@ function adjustWorkspaceContent(isOpen) {
     }
 
     targetContainers.forEach(container => {
-      container.style.setProperty('transition', 'margin-right 0.25s cubic-bezier(0.16, 1, 0.3, 1)', 'important');
       if (!isOpen) {
-        // Restore original margin
-        const original = container.getAttribute('data-original-margin');
-        if (original !== null) {
-          container.style.setProperty('margin-right', original, 'important');
-          container.removeAttribute('data-original-margin');
-        } else {
-          container.style.removeProperty('margin-right');
-        }
+        // Remove everything the panel added, so the editor is left exactly as it was
+        container.style.removeProperty('margin-right');
+        container.style.removeProperty('transition');
+        container.removeAttribute('data-original-margin');
       } else {
+        container.style.setProperty('transition', 'margin-right 0.25s cubic-bezier(0.16, 1, 0.3, 1)', 'important');
         // Save original margin before modifying
         if (!container.hasAttribute('data-original-margin')) {
           const current = parseInt(getComputedStyle(container).marginRight, 10) || 0;
@@ -1370,126 +1357,6 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
     return null;
   };
 
-  // Helper to highlight a found element
-  const highlightElement = (matchedTarget) => {
-    let target = matchedTarget;
-    let curr = matchedTarget;
-    while (curr && curr !== document.body) {
-      const tag = (curr.tagName || '').toLowerCase();
-      if (tag === 'umb-property-layout' || tag === 'umb-property-type-based-property' || tag === 'umb-property') {
-        target = curr;
-        break;
-      }
-      curr = curr.parentElement || curr.getRootNode()?.host;
-    }
-
-    console.log('[PageInspector] Highlighting target element:', target, 'for property:', { aliasToFind, labelToFind });
-
-    // Center the element in viewport smoothly
-    try {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch (_) {
-      try { target.scrollIntoView(); } catch (_) { }
-    }
-
-    // After the scroll completes (400ms), highlight the area and focus the control
-    setTimeout(() => {
-      // Find and focus any inner input or interactive control
-      try {
-        let innerInput = target.querySelector('input, textarea, select, uui-input, uui-textarea, uui-button, button, [contenteditable]');
-        if (!innerInput && target.shadowRoot) {
-          innerInput = target.shadowRoot.querySelector('input, textarea, select, uui-input, uui-textarea, uui-button, button, [contenteditable]');
-        }
-        if (innerInput) {
-          if (innerInput.shadowRoot) {
-            const deepInput = innerInput.shadowRoot.querySelector('input, textarea');
-            if (deepInput && typeof deepInput.focus === 'function') {
-              deepInput.focus();
-            }
-          }
-          if (typeof innerInput.focus === 'function') {
-            innerInput.focus();
-          }
-        }
-      } catch (_) { }
-
-      // Find strictly ONLY the element with id="headerColumn"
-      let headerColumnEl = null;
-      const findHeaderColumn = (root) => {
-        if (!root || headerColumnEl) return;
-        const walk = (node) => {
-          if (!node || headerColumnEl) return;
-          try {
-            const id = (node.id || '').toLowerCase();
-            const slot = (node.getAttribute?.('slot') || '').toLowerCase();
-            if (id === 'headercolumn' || id === 'header' || id === 'label' || slot === 'label') {
-              headerColumnEl = node;
-              return;
-            }
-
-            if (node.shadowRoot) walk(node.shadowRoot);
-            if (node.children) {
-              for (let i = 0; i < node.children.length; i++) {
-                walk(node.children[i]);
-              }
-            }
-          } catch (_) { }
-        };
-        walk(root);
-      };
-
-      if (target) findHeaderColumn(target);
-      if (!headerColumnEl && matchedTarget && matchedTarget !== target) findHeaderColumn(matchedTarget);
-
-      // Apply light blue highlight strictly to id="headerColumn"
-      const elementsToStyle = new Set();
-      if (headerColumnEl) {
-        elementsToStyle.add(headerColumnEl);
-        if (headerColumnEl.shadowRoot) {
-          Array.from(headerColumnEl.shadowRoot.children).forEach(c => elementsToStyle.add(c));
-        }
-      } else {
-        if (target) elementsToStyle.add(target);
-        if (matchedTarget) elementsToStyle.add(matchedTarget);
-      }
-
-      elementsToStyle.forEach(el => {
-        if (!el || !el.style) return;
-        try {
-          el.style.transition = 'background-color 0.3s ease';
-          el.style.backgroundColor = '#bae6fd';
-        } catch (_) { }
-      });
-
-      setTimeout(() => {
-        elementsToStyle.forEach(el => {
-          if (!el || !el.style) return;
-          try {
-            el.style.transition = 'background-color 0.8s ease-out';
-            el.style.backgroundColor = '';
-          } catch (_) { }
-        });
-      }, 2200);
-    }, 400);
-  };
-
-  // Helper to get active tab name
-  const getActiveTabName = () => {
-    const tabs = deepFindElements(el => {
-      if (el.closest && el.closest('#page-inspector-drawer')) return false;
-      const tag = el.tagName?.toLowerCase();
-      const role = el.getAttribute?.('role');
-      return tag === 'uui-tab' || role === 'tab' || tag === 'umb-workspace-editor-tab';
-    });
-    for (const tab of tabs) {
-      const isActive = tab.hasAttribute?.('active') || tab.active || tab.getAttribute?.('aria-selected') === 'true';
-      if (isActive) {
-        return (tab.getAttribute?.('label') || tab.label || tab.textContent || '').replace(/[^a-z0-9]/g, '').toLowerCase();
-      }
-    }
-    return '';
-  };
-
   // Helper to switch tab dynamically by name matching (without triggering top-level section reloads)
   const findAndSwitchTab = (tabQuery) => {
     const cleanQuery = (tabQuery || '').replace(/[^a-z0-9]/g, '').toLowerCase();
@@ -1544,14 +1411,12 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
         const href = (tab.getAttribute?.('href') || tab.href || '').toLowerCase();
 
         if (dataMark === 'content-tab:root' || dataMark.includes(':root') || rawLabel === 'generic' || rawLabel === 'general' || href.endsWith('/root') || href.endsWith('/view/content')) {
-          console.log('[PageInspector] Switching to root (Generic) tab:', rawLabel || dataMark);
           activateTab(tab);
           return true;
         }
       }
       // Fallback for root: activate the first content tab
       if (tabs[0]) {
-        console.log('[PageInspector] Switching to first content workspace tab');
         activateTab(tabs[0]);
         return true;
       }
@@ -1576,7 +1441,6 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
           (dataMark && (dataMark.includes('tab/' + cleanQuery) || dataMark.includes(cleanQuery)));
 
         if (isMatch) {
-          console.log('[PageInspector] Switching to tab:', label || href || dataMark);
           activateTab(tab);
           return true;
         }
@@ -1598,8 +1462,6 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
       }
       curr = curr.parentElement || curr.getRootNode()?.host;
     }
-
-    console.log('[PageInspector] Found target property element:', target, 'for property:', { aliasToFind, labelToFind });
 
     // STEP 2: SCROLL INTO VIEW (smoothly centered)
     try {
@@ -1664,6 +1526,7 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
         try {
           el.style.transition = 'background-color 0.8s ease-out';
           el.style.backgroundColor = '';
+          setTimeout(() => { el.style.transition = ''; }, 900);
         } catch (_) { }
       });
     }, 2000);
@@ -1685,7 +1548,6 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
 
   // STEP 2: If not found on current view and targetTab is provided, switch to that tab
   if (!found && targetTab) {
-    console.log('[PageInspector] Property not on current view, switching to tab:', targetTab);
     const switched = findAndSwitchTab(targetTab);
     if (switched) {
       await new Promise(r => setTimeout(r, 400));
@@ -1698,7 +1560,6 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
     const currentUrl = (window.location.pathname + window.location.hash).toLowerCase();
     const isCurrentlyRoot = !currentUrl.includes('/tab/');
     if (!isCurrentlyRoot) {
-      console.log('[PageInspector] Property not found on active tab, switching to default root tab...');
       const switchedRoot = findAndSwitchTab('');
       if (switchedRoot) {
         await new Promise(r => setTimeout(r, 400));
@@ -1753,207 +1614,16 @@ window.PageInspectorJumpToField = async function (propertyAlias, tabName, fallba
   }
 };
 
-// ─── Content Key & Context Detection ─────────────────────────────────────
-let lastValidContentKey = null;
-
-function findActiveContentKey() {
-  const fullUrl = window.location.pathname + window.location.hash;
-  const guidRegex = /([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i;
-  const match = fullUrl.match(guidRegex);
-  if (match) {
-    lastValidContentKey = match[1];
-    return match[1];
-  }
-
-  const elements = deepFindElements((el) => {
-    if (el.closest && el.closest('#page-inspector-drawer')) return false;
-    const u = el.getAttribute?.('unique') || el.getAttribute?.('data-unique') || el.unique || el.dataset?.unique;
-    return u && typeof u === 'string' && guidRegex.test(u);
-  });
-  if (elements.length > 0) {
-    const key = elements[0].getAttribute?.('unique') || elements[0].getAttribute?.('data-unique') || elements[0].unique || elements[0].dataset?.unique;
-    if (key) {
-      lastValidContentKey = key;
-      return key;
-    }
-  }
-
-  return null;
-}
-
-window.PageInspectorFindKey = findActiveContentKey;
-
-function isContentDocumentWorkspace() {
-  const path = (window.location.pathname + window.location.hash).toLowerCase();
-
-  // If explicitly in other sections or non-document views, return false
-  if (path.includes('/section/settings') || path.includes('/section/media') || path.includes('/section/packages') ||
-    path.includes('/section/users') || path.includes('/section/members') || path.includes('/section/translation') ||
-    path.includes('/view/info') || path.includes('/view/history') || path.includes('/view/recycle-bin') || path.includes('/view/collection')) {
-    return false;
-  }
-
-  // A document edit workspace MUST have a document GUID or /workspace/document or /document/edit in URL
-  const guidRegex = /([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i;
-  const hasDocGuid = guidRegex.test(path);
-  const isDocWorkspaceUrl = path.includes('/workspace/document') || path.includes('/document/edit') || path.includes('/workspace/doc');
-
-  if (hasDocGuid && isDocWorkspaceUrl) {
-    return true;
-  }
-
-  // Fallback check: ONLY if we have a document GUID and save action buttons exist
-  if (hasDocGuid) {
-    const actions = deepFindElements(el => {
-      if (el.closest && el.closest('#page-inspector-drawer')) return false;
-      const t = (el.textContent || el.getAttribute?.('label') || '').toLowerCase();
-      return t.includes('save and preview') || t.includes('save and publish');
-    });
-    return actions.length > 0;
-  }
-
-  return false;
-}
-
-window.PageInspectorIsContentWorkspace = isContentDocumentWorkspace;
-
-// ─── Ensure Page Inspector Button is Placed Robustly on Content Workspace ─────
-function injectPageInspectorButton() {
-  const isContentDoc = isContentDocumentWorkspace();
-
-  // If not on the Content tab/view of document workspace, remove button and close drawer
-  if (!isContentDoc) {
-    const existingBtns = deepFindElements(el => el.id === 'umb-page-inspector-action-btn');
-    existingBtns.forEach(btn => btn.remove());
-    if (activeDrawer) {
-      window.PageInspectorCloseModal();
-    }
+// ─── Close the panel on leaving the page, keep the layout while staying ───
+// "changestate" is dispatched on window by the Umbraco router after every navigation.
+function handleNavigation() {
+  if (!activeDrawer) return;
+  const path = window.location.pathname.toLowerCase();
+  const key = (activeDrawer.getAttribute('data-content-key') || '').toLowerCase();
+  if (!path.includes(key) || /\/view\/(?!content)/.test(path)) {
+    window.PageInspectorCloseModal();
     return;
   }
-
-  // If native extension workspace action is already present, do not duplicate
-  const nativeBtns = deepFindElements(el => (el.id === 'umb-page-inspector-workspace-action-btn' || el.tagName?.toLowerCase() === 'page-inspector-action') && el.isConnected);
-  if (nativeBtns.length > 0) return;
-
-  const previewButtons = deepFindElements((node) => {
-    if (!node || !node.tagName) return false;
-    const tag = node.tagName.toLowerCase();
-    const isBtn = tag === 'uui-button' || tag === 'umb-button' || tag === 'button';
-    if (!isBtn) return false;
-
-    const label = (node.getAttribute?.('label') || node.textContent || '').trim().toLowerCase();
-    return label.includes('save and preview') || label === 'preview' || label.includes('save and publish') || label === 'save';
-  });
-
-  if (previewButtons.length === 0) return;
-  let targetBtn = previewButtons[0];
-
-  const previewBtn = previewButtons.find(b => {
-    const l = (b.getAttribute?.('label') || b.textContent || '').toLowerCase();
-    return l.includes('preview');
-  });
-  if (previewBtn) targetBtn = previewBtn;
-
-  if (targetBtn && targetBtn.parentNode) {
-    let insertReference = targetBtn;
-    if (targetBtn.parentElement && targetBtn.parentElement.tagName.toLowerCase().includes('workspace-action')) {
-      insertReference = targetBtn.parentElement;
-    }
-
-    const container = insertReference.parentNode;
-    if (container) {
-      // If already correctly present and connected inside this container, nothing to do
-      const existingInContainer = container.querySelector('#umb-page-inspector-action-btn');
-      if (existingInContainer && existingInContainer.isConnected) {
-        return;
-      }
-
-      // Remove any stale / duplicate buttons elsewhere
-      document.querySelectorAll('#umb-page-inspector-action-btn').forEach(b => {
-        if (b !== existingInContainer) b.remove();
-      });
-
-      const btn = document.createElement('uui-button');
-      btn.id = 'umb-page-inspector-action-btn';
-      btn.setAttribute('look', 'secondary');
-      btn.setAttribute('label', 'Page Inspector');
-      btn.setAttribute('compact', '');
-      btn.style.cssText = 'margin-right: 8px; font-weight: 600; display: inline-flex; vertical-align: middle; cursor: pointer;';
-      btn.innerHTML = `
-        <span style="display: inline-flex; align-items: center; gap: 5px; color: #4338ca; font-weight: 600; font-size: 13px;">
-          <span style="font-size: 15px;">✨</span>
-          <span>Page Inspector</span>
-        </span>
-      `;
-
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const key = findActiveContentKey();
-        if (key && window.PageInspectorOpenModal) {
-          window.PageInspectorOpenModal(key);
-        }
-      });
-
-      container.insertBefore(btn, insertReference);
-    }
-  }
+  // Umbraco recreates the content area when the tab or view changes, so make room for the panel again.
+  [50, 400].forEach(delay => setTimeout(() => resizeHandler?.(), delay));
 }
-
-setInterval(injectPageInspectorButton, 200);
-
-// ─── Close Page Inspector Drawer When User Navigates to Section Dashboard or Changes Document Node ──
-let trackedContentKey = null;
-
-function handleLocationOrNodeChange() {
-  const isContentDoc = isContentDocumentWorkspace();
-  const currentKey = isContentDoc ? findActiveContentKey() : null;
-
-  if (activeDrawer) {
-    // If not a document workspace OR user switched to a DIFFERENT document, close inspector immediately!
-    if (!isContentDoc || !currentKey || (trackedContentKey && currentKey !== trackedContentKey)) {
-      console.log('[PageInspector] Navigated away from document workspace — closing inspector drawer');
-      window.PageInspectorCloseModal();
-    }
-  }
-  trackedContentKey = currentKey;
-  injectPageInspectorButton();
-}
-
-const originalPushState = history.pushState;
-history.pushState = function () {
-  originalPushState.apply(this, arguments);
-  setTimeout(handleLocationOrNodeChange, 30);
-  setTimeout(injectPageInspectorButton, 60);
-};
-
-const originalReplaceState = history.replaceState;
-history.replaceState = function () {
-  originalReplaceState.apply(this, arguments);
-  setTimeout(handleLocationOrNodeChange, 30);
-  setTimeout(injectPageInspectorButton, 60);
-};
-
-window.addEventListener('popstate', () => {
-  setTimeout(handleLocationOrNodeChange, 30);
-  setTimeout(injectPageInspectorButton, 60);
-});
-
-document.addEventListener('click', (e) => {
-  const target = e.target;
-  const isSectionClick = target && (
-    target.closest?.('uui-tab[data-mark^="section-link:"]') ||
-    target.closest?.('umb-backoffice-header-sections') ||
-    target.closest?.('umb-app-header') ||
-    target.closest?.('a[href*="/section/"]')
-  );
-  if (isSectionClick) {
-    setTimeout(handleLocationOrNodeChange, 20);
-    setTimeout(handleLocationOrNodeChange, 100);
-  }
-}, true);
-
-setInterval(handleLocationOrNodeChange, 200);
-
-console.log('[PageInspector] ✨ Page Inspector ready with 1-click jump for all sections and tab switching');
-

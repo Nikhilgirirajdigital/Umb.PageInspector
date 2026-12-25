@@ -65,6 +65,7 @@ Defaults are shown below. Add the section to `appsettings.json` only to change t
         "DescriptionAliases": ["metaDescription", "seoDescription"]
       },
       "EnableLinkChecks": true,
+      "EnableLocationLookup": false,
       "MaxStructureDepth": 20
     }
   }
@@ -77,8 +78,10 @@ The SEO aliases are used for pages without a mapped SEO composition.
 
 - The API requires backoffice authentication. Inspecting a page needs access to the **Content**
   section, and SEO configuration needs access to the **Settings** section.
-- If a page contains map coordinates without a place name, the server sends those coordinates to
-  OpenStreetMap Nominatim to look up the name. No other page content is sent.
+- User start nodes and browse permissions are respected.
+- Page Inspector never changes your content.
+- No content leaves your site by default. If you set `EnableLocationLookup` to `true`, map coordinates
+  without a place name are sent to OpenStreetMap Nominatim to look up the name.
 
 ## Support
 
