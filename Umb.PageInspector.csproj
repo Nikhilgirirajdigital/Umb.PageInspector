@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+
+    <!-- Serve wwwroot/App_Plugins/** at /App_Plugins/** in the consuming site so the
+         Umbraco backoffice discovers umbraco-package.json. -->
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+
+    <IsPackable>true</IsPackable>
+    <PackageId>Umb.PageInspector</PackageId>
+    <!-- Keep in step with "version" and the ?v= suffixes in umbraco-package.json. -->
+    <Version>17.0.0</Version>
+    <Title>Page Inspector</Title>
+    <Description>Page Inspector for the Umbraco 17, 18 and 19 backoffice. Inspect the structure, content status, SEO, media and links of any content page, and jump straight to the field that needs attention.</Description>
+    <Authors>Giriraj Digital</Authors>
+    <Company>Giriraj Digital</Company>
+    <Copyright>Copyright (c) 2026 Giriraj Digital</Copyright>
+    <PackageTags>umbraco;umbraco-marketplace;page-inspector;seo;content;backoffice</PackageTags>
+    <PackageReleaseNotes>
+17.0.0
+- Initial release for Umbraco 17, 18 and 19.
+    </PackageReleaseNotes>
+
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageProjectUrl>https://github.com/Nikhilgirirajdigital/Umb.PageInspector</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Nikhilgirirajdigital/Umb.PageInspector</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageOutputPath>$(MSBuildProjectDirectory)</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- One build serves Umbraco 17, 18 and 19; the host site's own Umbraco version wins.
+         Some service members moved between interfaces in 18, so compiling is not proof that this
+         works on a newer major. See Extensions/UmbracoCompatibilityExtensions.cs. -->
+    <PackageReference Include="Umbraco.Cms.Api.Management" Version="[17.0.0, 20.0.0)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <!-- Read by the Marketplace from the repository; must not be copied into consuming sites. -->
+    <Content Remove="umbraco-marketplace.json" />
+  </ItemGroup>
+
+</Project>

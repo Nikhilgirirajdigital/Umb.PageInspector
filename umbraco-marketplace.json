@@ -1,0 +1,41 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": {
+    "Name": "Giriraj Digital",
+    "Description": "Your trusted Umbraco Gold Partner, elevating digital experiences with excellence in Microsoft .NET solutions.",
+    "Url": "https://www.girirajdigital.com/",
+    "ImageUrl": "https://www.girirajdigital.com/media/gdlogo.png"
+  },
+  "Title": "Page Inspector",
+  "Category": "Editor Tools",
+  "AlternateCategory": "Developer Tools",
+  "Description": "A backoffice Page Inspector for Umbraco 17, 18 and 19. Inspect the structure, content status, SEO, media and links of any content page, and jump straight to the field that needs attention.",
+  "DocumentationUrl": "https://github.com/Nikhilgirirajdigital/Umb.PageInspector#readme",
+  "IssueTrackerUrl": "https://github.com/Nikhilgirirajdigital/Umb.PageInspector/issues",
+  "LicenseTypes": [
+    "Free"
+  ],
+  "PackagesByAuthor": [
+    "Umb.CacheManager"
+  ],
+  "Tags": [
+    "page-inspector",
+    "seo",
+    "content",
+    "backoffice"
+  ],
+  "Screenshots": [
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/Nikhilgirirajdigital/Umb.PageInspector/main/page-inspector-panel.png",
+      "Caption": "Page content and properties"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/Nikhilgirirajdigital/Umb.PageInspector/main/page-inspector-media-links.png",
+      "Caption": "SEO, media and link checks"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/Nikhilgirirajdigital/Umb.PageInspector/main/page-inspector-seo-configuration.png",
+      "Caption": "SEO composition mapping"
+    }
+  ]
+}

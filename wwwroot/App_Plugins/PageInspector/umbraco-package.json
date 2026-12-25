@@ -1,0 +1,59 @@
+{
+  "$schema": "../../umbraco-package-schema.json",
+  "name": "Umb.PageInspector",
+  "version": "17.0.0",
+  "allowPublicAccess": false,
+  "extensions": [
+    {
+      "type": "backofficeEntryPoint",
+      "alias": "PageInspector.EntryPoint",
+      "name": "Page Inspector Entry Point",
+      "js": "/App_Plugins/PageInspector/entrypoint.js?v=17.0.0"
+    },
+    {
+      "type": "workspace",
+      "alias": "PageInspector.ConfigurationWorkspace",
+      "name": "Page Inspector Workspace",
+      "element": "/App_Plugins/PageInspector/components/seo-config-dashboard.js?v=17.0.0",
+      "elementName": "page-inspector-seo-config-dashboard",
+      "meta": {
+        "entityType": "page-inspector-config"
+      }
+    },
+    {
+      "type": "menu",
+      "alias": "PageInspector.ThirdPartyMenu",
+      "name": "Third Party Menu"
+    },
+    {
+      "type": "sectionSidebarApp",
+      "kind": "menu",
+      "alias": "PageInspector.ThirdPartySidebarApp",
+      "name": "Third Party",
+      "weight": 10,
+      "meta": {
+        "label": "Third Party",
+        "menu": "PageInspector.ThirdPartyMenu"
+      },
+      "conditions": [
+        {
+          "alias": "Umb.Condition.SectionAlias",
+          "match": "Umb.Section.Settings"
+        }
+      ]
+    },
+    {
+      "type": "menuItem",
+      "alias": "PageInspector.MenuItem.Configuration",
+      "name": "Page Inspector",
+      "meta": {
+        "label": "Page Inspector",
+        "icon": "icon-search",
+        "entityType": "page-inspector-config",
+        "menus": [
+          "PageInspector.ThirdPartyMenu"
+        ]
+      }
+    }
+  ]
+}
